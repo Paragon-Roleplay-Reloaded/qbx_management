@@ -1,6 +1,12 @@
 lib.versionCheck('Qbox-project/qbx_management')
-if not lib.checkDependency('qbx_core', '1.18.0', true) then error() return end
-if not lib.checkDependency('ox_lib', '3.13.0', true) then error() return end
+if not lib.checkDependency('qbx_core', '1.18.0', true) then
+    error()
+    return
+end
+if not lib.checkDependency('ox_lib', '3.13.0', true) then
+    error()
+    return
+end
 
 local config = require 'config.server'
 local logger = require '@qbx_core.modules.logger'
@@ -14,6 +20,25 @@ local menuOwners = {}
 local lastMenuId = 0
 local ready = false
 local validGroupTypes = { job = true, gang = true }
+
+local ox_inventory = exports.ox_inventory
+
+-- Creates a stash for either job or gang bosses
+if GetResourceState('ox_inventory') == 'started' and GetCurrentResourceName() then
+    local bossStash = {
+        id = 'boss_stash',
+        label = locale('info.inventory_label'),
+        slots = config.stashSlots,
+        weight = config.stashWeight,
+        owner = true
+    }
+
+    AddEventHandler('onServerResourceStart', function(resourceName)
+        if resourceName == 'ox_inventory' or resourceName == GetCurrentResourceName() then
+            ox_inventory:RegisterStash(bossStash.id, bossStash.label, bossStash.slots, bossStash.weight, bossStash.owner)
+        end
+    end)
+end
 
 ---@param player Player?
 ---@param groupType any
@@ -76,7 +101,7 @@ local function getMenuEntries(groupName, groupType)
         menuEntries[#menuEntries + 1] = {
             cid = citizenid,
             grade = grade,
-            name = namePrefix..player.PlayerData.charinfo.firstname..' '..player.PlayerData.charinfo.lastname,
+            name = namePrefix .. player.PlayerData.charinfo.firstname .. ' ' .. player.PlayerData.charinfo.lastname,
             onduty = player.PlayerData.job.onduty and not player.Offline,
             hours = playerActivityData?.hours,
             last_checkin = playerLastCheckIn
@@ -193,7 +218,7 @@ lib.callback.register('qbx_management:server:updateGrade', function(source, citi
 
     if employee then
         local gradeName = groupDefinition.grades[newGrade].name
-        exports.qbx_core:Notify(employee.PlayerData.source, locale('success.promoted_to')..gradeName..'.', 'success')
+        exports.qbx_core:Notify(employee.PlayerData.source, locale('success.promoted_to') .. gradeName .. '.', 'success')
     end
     exports.qbx_core:Notify(source, locale('success.promoted'), 'success')
 
@@ -230,8 +255,8 @@ lib.callback.register('qbx_management:server:hireEmployee', function(source, emp
 
     local groupName = group.name
     local logArea = groupType == 'gang' and 'Gang' or 'Boss'
-    local playerFullName = player.PlayerData.charinfo.firstname..' '..player.PlayerData.charinfo.lastname
-    local targetFullName = target.PlayerData.charinfo.firstname..' '..target.PlayerData.charinfo.lastname
+    local playerFullName = player.PlayerData.charinfo.firstname .. ' ' .. player.PlayerData.charinfo.lastname
+    local targetFullName = target.PlayerData.charinfo.firstname .. ' ' .. target.PlayerData.charinfo.lastname
     local organizationLabel = group.label
     local targetAgreed = lib.callback.await('qbx_management:client:confirmHire', employee, playerFullName, organizationLabel)
 
@@ -275,7 +300,7 @@ lib.callback.register('qbx_management:server:hireEmployee', function(source, emp
     end
 
     exports.qbx_core:Notify(source, locale('success.hired_into', targetFullName, organizationLabel), 'success')
-    exports.qbx_core:Notify(target.PlayerData.source, locale('success.hired_to')..organizationLabel, 'success')
+    exports.qbx_core:Notify(target.PlayerData.source, locale('success.hired_to') .. organizationLabel, 'success')
 
     logger.log({
         source = source,
@@ -303,7 +328,7 @@ lib.callback.register('qbx_management:server:getPlayers', function(source, close
         if player and GetPlayerRoutingBucket(source) == GetPlayerRoutingBucket(playerId) and #(requesterCoords - GetEntityCoords(GetPlayerPed(playerId))) <= 10.0 then
             players[#players + 1] = {
                 id = playerId,
-                name = player.PlayerData.charinfo.firstname..' '..player.PlayerData.charinfo.lastname,
+                name = player.PlayerData.charinfo.firstname .. ' ' .. player.PlayerData.charinfo.lastname,
                 citizenid = player.PlayerData.citizenid,
                 job = player.PlayerData.job,
                 gang = player.PlayerData.gang,
@@ -406,13 +431,16 @@ lib.callback.register('qbx_management:server:fireEmployee', function(source, emp
     end
 
     local firedEmployee = exports.qbx_core:GetPlayerByCitizenId(employee) or exports.qbx_core:GetOfflinePlayer(employee)
-    local playerFullName = player.PlayerData.charinfo.firstname..' '..player.PlayerData.charinfo.lastname
+    local playerFullName = player.PlayerData.charinfo.firstname .. ' ' .. player.PlayerData.charinfo.lastname
     local organizationLabel = group.label
 
-    if not firedEmployee then exports.qbx_core:Notify(source, locale('error.person_doesnt_exist'), 'error') return end
+    if not firedEmployee then
+        exports.qbx_core:Notify(source, locale('error.person_doesnt_exist'), 'error')
+        return
+    end
 
     local success = fireEmployee(employee, player, group.name, groupType)
-    local employeeFullName = firedEmployee.PlayerData.charinfo.firstname..' '..firedEmployee.PlayerData.charinfo.lastname
+    local employeeFullName = firedEmployee.PlayerData.charinfo.firstname .. ' ' .. firedEmployee.PlayerData.charinfo.lastname
 
     if success then
         local logArea = groupType == 'gang' and 'Gang' or 'Boss'

@@ -40,12 +40,13 @@ local function onPlayerCheckOut(clockInPayload)
         return
     end
 
-    MySQL.insert("INSERT INTO `player_jobs_activity` (`citizenid`, `job`, `last_checkin`, `last_checkout`) VALUES (?, ?, ?, ?)", {
-        clockInPayload.citizenid,
-        clockInPayload.job,
-        checkInTime,
-        checkOutTime,
-    })
+    MySQL.insert("INSERT INTO `player_jobs_activity` (`citizenid`, `job`, `last_checkin`, `last_checkout`) VALUES (?, ?, ?, ?)",
+        {
+            clockInPayload.citizenid,
+            clockInPayload.job,
+            checkInTime,
+            checkOutTime,
+        })
 end
 
 ---@param citizenid string
@@ -55,7 +56,10 @@ local function getPlayerActivityData(citizenid, job)
     if not hasActivityTable then return { hours = 0, last_checkin = 'N/A' } end
 
     local result = MySQL.single.await('SELECT `last_checkin`, ROUND(COALESCE(SUM(last_checkout-last_checkin) / 3600, 0), 2) AS `hours` FROM `player_jobs_activity` WHERE `citizenid` = ? AND `job` = ? GROUP BY `citizenid`', { citizenid, job })
-    return { hours = result?.hours or 0, last_checkin = result?.last_checkin and os.date(config.formatDateTime, result?.last_checkin) or 'N/A' }
+    return {
+        hours = result?.hours or 0,
+        last_checkin = result?.last_checkin and os.date(config.formatDateTime, result?.last_checkin) or 'N/A'
+    }
 end
 
 local hasJobTypeColumn = false
